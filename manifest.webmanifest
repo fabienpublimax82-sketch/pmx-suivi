@@ -1,0 +1,17 @@
+{
+  "name": "Publimax · Suivi de prod",
+  "short_name": "Suivi prod",
+  "description": "Suivi de production des dossiers par poste",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "id": "/pmx-suivi/",
+  "display": "standalone",
+  "background_color": "#f4f6f6",
+  "theme_color": "#008099",
+  "icons": [
+    { "src": "img/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
