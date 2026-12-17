@@ -12,6 +12,7 @@
   'use strict';
 
   var CODE_DEMO = '1234', CLE = 'pmx-suivi-simu';
+  var BUREAU = ['Opérateur', 'Commerciaux', 'Bureau d\'étude'];   // choix de l'écran « Qui es-tu ? »
 
   function jour(dec) {
     var d = new Date(); d.setDate(d.getDate() + dec);
@@ -31,7 +32,7 @@
   function depart() {
     var d = {
       operateurs: ['Hugo', 'Lucas', 'Nathan', 'Théo', 'Yanis'],
-      bureau: ['Direction', 'Bureau', 'Commercial'],
+      bureau: BUREAU.slice(),
       dossiers: [
         dossier('BOULANGERIE DEMO', '269001 ENSEIGNE DRAPEAU', 2, 'Commercial A', ['Meca:Hugo:-3', 'Bender:Théo', 'Peinture', 'Montage']),
         dossier('GARAGE FICTIF', '269002 TOTEM', 4, 'Commercial B', ['Chassis:Lucas:-2', 'Meca:Hugo:-1', 'Peinture:Yanis']),
@@ -56,7 +57,7 @@
     // l'historique de départ = les postes déjà faits
     d.dossiers.concat(d.archive).forEach(function (x) {
       x.postes.forEach(function (p) {
-        if (p.date) d.historique.push({ date: p.date, qui: 'Bureau', cle: x.cle, reference: x.reference, quoi: p.fiche + ' fait', par: p.operateur });
+        if (p.date) d.historique.push({ date: p.date, qui: 'Bureau d\'étude', cle: x.cle, reference: x.reference, quoi: p.fiche + ' fait', par: p.operateur });
       });
     });
     trier(d);
@@ -64,7 +65,10 @@
   }
   function trier(d) { d.historique.sort(function (a, b) { return a.date < b.date ? 1 : -1; }); d.historique = d.historique.slice(0, 300); }
 
-  function lireEtat() { try { var x = JSON.parse(localStorage.getItem(CLE)); if (x && x.dossiers) return x; } catch (e) {} return depart(); }
+  function lireEtat() {
+    try { var x = JSON.parse(localStorage.getItem(CLE)); if (x && x.dossiers) { x.bureau = BUREAU.slice(); return x; } } catch (e) {}
+    return depart();
+  }
   function ecrire(d) { localStorage.setItem(CLE, JSON.stringify(d)); }
 
   function err(m) { return Promise.reject(Object.assign(new Error(m === 'code' ? 'Code refusé' : m), { code: m })); }

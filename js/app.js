@@ -70,7 +70,7 @@
     };
   }
   function ecranQui() {
-    gate('<h2>Qui es-tu ?</h2><p class="gsub">Ton nom signe chaque validation dans l\'historique.</p><div class="gcard"><div class="prenoms">' +
+    gate('<h2>Qui es-tu ?</h2><p class="gsub">Ton choix signe chaque validation dans l\'historique.</p><div class="gcard"><div class="prenoms">' +
       D.bureau.map(function (p) { return '<button data-p="' + esc(p) + '">' + esc(p) + '</button>'; }).join('') + '</div></div>');
     tous('.prenoms button').forEach(function (b) {
       b.onclick = function () { A.majSession({ prenom: b.getAttribute('data-p') }); if (location.hash !== '#/tableau') location.hash = '#/tableau'; else route(); };
@@ -304,7 +304,7 @@
   function ecranMoi() {
     cadre('', '', '<div class="menu"><h3 style="margin:0">' + esc(A.session().prenom) + '</h3>' +
       '<button class="btn sec" id="rel">Recharger les données</button>' +
-      '<button class="btn sec" id="qui">Changer de nom</button>' +
+      '<button class="btn sec" id="qui">Changer de profil</button>' +
       (A.demo() ? '<button class="btn sec" id="zero">Remettre la démo à zéro</button>' : '') +
       '<button class="btn danger" id="out">Se déconnecter</button>' +
       '<p class="mute petit">Version ' + esc(C.VERSION) + (A.demo() ? ' · mode démo' : '') + ' · <a href="' + esc(C.HUB) + '">Retour au hub</a></p></div>');
