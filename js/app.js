@@ -79,6 +79,20 @@
 
   /* ---------- cadre commun ---------- */
   var ONGLETS = [['tableau', 'Tableau'], ['dossiers', 'Dossiers'], ['operateurs', 'Opérateurs'], ['archives', 'Archives']];
+  /* Droits par profil (choisi sur l'écran « Qui es-tu ? »). Le faux serveur applique les mêmes règles.
+       postes   : voit le détail des postes (fiches)     valider  : valide un poste / confie à un opérateur
+       archiver : archive ou ressort un dossier          historique : voit qui a fait quoi */
+  var DROITS = {
+    'Opérateur':      { onglets: ['tableau', 'dossiers', 'operateurs'], postes: true, valider: true, archiver: false, historique: true },
+    'Commerciaux':    { onglets: ['tableau', 'dossiers', 'archives'], postes: false, valider: false, archiver: false, historique: false },
+    'Bureau d\'étude': { onglets: ['tableau', 'dossiers', 'operateurs', 'archives'], postes: true, valider: true, archiver: true, historique: true }
+  };
+  function droits() { return DROITS[A.session().prenom] || DROITS['Commerciaux']; }
+  function etatFab(d) {   // état lisible sans détail des postes (pour les commerciaux)
+    if (termine(d)) return { t: 'Prêt à livrer', c: 'fini' };
+    if (d.postes.some(fait)) return { t: 'En fabrication', c: 'ac' };
+    return { t: 'À lancer', c: 'gris' };
+  }
   function cadre(onglet, haut, corps) {
     var s = A.session();
     app.innerHTML = '<div class="wrap large">' +
@@ -86,13 +100,14 @@
       '<div class="sync"><span class="dot ' + (D.horsLigne ? 'off' : 'on') + '"></span><span>' + (D.horsLigne ? 'Hors réseau' : A.demo() ? 'Démo · enregistré sur cet appareil' : 'À jour') + '</span>' +
       '<a class="qui" href="#/moi"><b>' + esc(s.prenom) + '</b> ▾</a></div></header>' +
       (A.demo() ? '<div class="demo-bar">Mode démo : dossiers fictifs. Les validations restent sur cet appareil, le vrai tableur n\'est pas touché.</div>' : '') +
-      '<div class="top"><nav class="tabs">' + ONGLETS.map(function (o) {
+      '<div class="top"><nav class="tabs">' + ONGLETS.filter(function (o) { return droits().onglets.indexOf(o[0]) >= 0; }).map(function (o) {
         return '<a class="tab' + (onglet === o[0] ? ' on' : '') + '" href="#/' + o[0] + '">' + o[1] + '</a>';
       }).join('') + '</nav>' + (haut || '') + '</div>' + corps + '</div>';
   }
 
   /* ---------- tableau de bord ---------- */
   function ecranTableau() {
+    if (!droits().postes) return ecranTableauCom();
     var l = D.dossiers, postes = listePostes();
     var enRetard = l.filter(function (d) { return urgence(d) === 'res'; }).length;
     var proches = l.filter(function (d) { return urgence(d) === 'np'; }).length;
@@ -113,7 +128,7 @@
         '<a class="np" href="#/dossiers" data-q="proche"><b>' + proches + '</b><span>Livraison ≤ 3 jours</span></a>' +
         '<a class="ac" href="#/dossiers" data-q="tous"><b>' + aFaire + '</b><span>Postes à faire</span></a>' +
       '</div>' +
-      (finis ? '<a class="alerte ok" href="#/dossiers" data-q="finis">' + finis + ' dossier(s) terminé(s) à archiver ›</a>' : '') +
+      (finis && droits().archiver ? '<a class="alerte ok" href="#/dossiers" data-q="finis">' + finis + ' dossier(s) terminé(s) à archiver ›</a>' : '') +
       '<div class="grille2">' +
         '<section class="carte"><h3>À faire par poste</h3>' + (parPoste.length ? parPoste.map(function (x) {
           return '<a class="barre" href="#/dossiers" data-p="' + esc(x.p) + '"><span class="nom">' + esc(nomPoste(x.p)) + '</span>' +
@@ -132,6 +147,60 @@
     tous('[data-p]').forEach(function (a) { a.onclick = function () { etat.poste = a.getAttribute('data-p'); etat.quand = 'tous'; etat.q = ''; }; });
   }
 
+  /* ---------- vues commerciaux : dates et état, sans le détail des postes ---------- */
+  function ligneCom(d) {
+    var e = etatFab(d), u = urgence(d);
+    return '<a class="item ' + (u === 'fini' ? 'ok' : u) + '" data-u="' + u + '" data-t="' + esc((d.reference + ' ' + d.client + ' ' + d.commercial).toLowerCase()) + '" href="#/dossier/' + encodeURIComponent(d.cle) + '">' +
+      '<span class="l1"><span class="ref">' + refHtml(d.reference) + '</span><span class="badge ' + (u === 'fini' ? 'fini' : u) + '">' + esc(u === 'fini' ? 'Prêt' : texteJours(d.livraison) || '—') + '</span></span>' +
+      '<span class="sub">' + esc(d.client) + (d.commercial ? ' · ' + esc(d.commercial) : '') + ' · livraison ' + esc(d.livraison || '—') + '</span>' +
+      '<span class="etat ' + e.c + '">' + esc(e.t) + '</span></a>';
+  }
+  function ecranTableauCom() {
+    var l = D.dossiers;
+    var enRetard = l.filter(function (d) { return urgence(d) === 'res'; }).length;
+    var proches = l.filter(function (d) { return urgence(d) === 'np'; }).length;
+    var prets = l.filter(termine);
+    var prochaines = parLivraison(l.filter(function (d) { return !termine(d); })).slice(0, 8);
+    cadre('tableau', '',
+      '<div class="kpis big trois">' +
+        '<a href="#/dossiers" data-q="tous"><b>' + l.length + '</b><span>Dossiers en cours</span></a>' +
+        '<a class="res" href="#/dossiers" data-q="retard"><b>' + enRetard + '</b><span>En retard</span></a>' +
+        '<a class="np" href="#/dossiers" data-q="proche"><b>' + proches + '</b><span>Livraison ≤ 3 jours</span></a>' +
+      '</div>' +
+      '<div class="grille2">' +
+        '<section class="carte"><h3>Prochaines livraisons</h3>' + prochaines.map(function (d) {
+          var e = etatFab(d);
+          return '<a class="ligne" href="#/dossier/' + encodeURIComponent(d.cle) + '"><span><b>' + refHtml(d.reference) + '</b><small>' + esc(d.client) + ' · ' + esc(e.t) + '</small></span>' +
+            '<span class="badge ' + urgence(d) + '">' + esc(texteJours(d.livraison)) + '</span></a>';
+        }).join('') + '</section>' +
+        '<section class="carte"><h3>Prêts à livrer</h3>' + (prets.length ? prets.map(function (d) {
+          return '<a class="ligne" href="#/dossier/' + encodeURIComponent(d.cle) + '"><span><b>' + refHtml(d.reference) + '</b><small>' + esc(d.client) + '</small></span>' +
+            '<span class="badge fini">livraison ' + esc(d.livraison) + '</span></a>';
+        }).join('') : '<p class="mute">Aucun pour l\'instant.</p>') + '</section>' +
+      '</div>');
+    tous('[data-q]').forEach(function (a) { a.onclick = function () { etat.quand = a.getAttribute('data-q'); etat.q = ''; }; });
+  }
+  function ecranDossiersCom() {
+    cadre('dossiers',
+      '<div class="filtres"><input class="search" id="q" type="search" placeholder="N° de dossier, client ou commercial" value="' + esc(etat.q) + '">' +
+      '<div class="chips">' + [['tous', 'Tous'], ['retard', 'En retard'], ['proche', '≤ 3 jours'], ['finis', 'Prêts à livrer']].map(function (c) {
+        return '<button class="chip' + (etat.quand === c[0] ? ' on' : '') + '" data-c="' + c[0] + '">' + c[1] + '</button>';
+      }).join('') + '</div></div>',
+      '<div id="liste">' + parLivraison(D.dossiers).map(ligneCom).join('') + '</div><div class="vide" id="rien" hidden>Aucun dossier ne correspond.</div>');
+    function appliquer() {
+      var q = $('q').value.trim().toLowerCase(), vus = 0; etat.q = $('q').value;
+      tous('#liste .item').forEach(function (c) {
+        var u = c.getAttribute('data-u');
+        c.hidden = (q && c.getAttribute('data-t').indexOf(q) < 0) || (etat.quand === 'retard' && u !== 'res') || (etat.quand === 'proche' && u !== 'np') || (etat.quand === 'finis' && u !== 'fini');
+        if (!c.hidden) vus++;
+      });
+      $('rien').hidden = vus > 0;
+    }
+    $('q').oninput = appliquer;
+    tous('.chip').forEach(function (b) { b.onclick = function () { etat.quand = b.getAttribute('data-c'); tous('.chip').forEach(function (x) { x.classList.toggle('on', x === b); }); appliquer(); }; });
+    appliquer();
+  }
+
   function historiqueHtml(h, avecDossier) {
     if (!h.length) return '<p class="mute">Rien pour l\'instant.</p>';
     return '<div class="histo">' + h.map(function (x) {
@@ -144,6 +213,8 @@
 
   /* ---------- grille des dossiers ---------- */
   function ecranDossiers() {
+    if (!droits().postes) return ecranDossiersCom();
+    if (etat.quand === 'finis' && !droits().archiver) etat.quand = 'tous';
     var postes = listePostes(), l = parLivraison(D.dossiers);
     var cols = postes.filter(function (p) { return D.dossiers.some(function (d) { return posteDe(d, p); }); });
     cadre('dossiers',
@@ -189,6 +260,7 @@
     tous('.chip').forEach(function (b) { b.onclick = function () { etat.quand = b.getAttribute('data-c'); tous('.chip').forEach(function (x) { x.classList.toggle('on', x === b); }); appliquer(); }; });
     tous('.pc').forEach(function (b) { b.onclick = function () { etat.poste = b.getAttribute('data-p'); tous('.pc').forEach(function (x) { x.classList.toggle('on', x === b); }); appliquer(); }; });
     tous('button.pt').forEach(function (b) {
+      if (!droits().valider) { b.disabled = true; return; }
       b.onclick = function () {
         var d = dossierDe(b.getAttribute('data-cle')), p = posteDe(d, b.getAttribute('data-f'));
         basculer(d, p, function () { ecranDossiers(); });
@@ -220,22 +292,23 @@
     var d = dossierDe(cle);
     if (!d) { cadre('dossiers', '', '<div class="vide">Dossier introuvable.<br><a href="#/dossiers">‹ Retour aux dossiers</a></div>'); return; }
     var archive = !!d.archive, f = d.postes.filter(fait).length, t = d.postes.length, u = urgence(d), num = decoupe(d.reference).num;
-    var h = D.historique.filter(function (x) { return x.cle === d.cle; });
+    var h = D.historique.filter(function (x) { return x.cle === d.cle; }), dr = droits(), e = etatFab(d);
     cadre(archive ? 'archives' : 'dossiers', '<a class="btn sec small" href="#/' + (archive ? 'archives' : 'dossiers') + '" style="align-self:flex-start">‹ ' + (archive ? 'Archives' : 'Dossiers') + '</a>',
       '<div class="fd"><div class="ref">' + refHtml(d.reference) + '</div><div class="cli">' + esc(d.client) + (d.commercial ? ' · ' + esc(d.commercial) : '') + '</div>' +
       '<div class="livr ' + (u === 'fini' ? 'ok' : u) + '"><div><span>Livraison</span><b>' + esc(d.livraison || '—') + '</b></div><div class="j">' + esc(archive ? 'Archivé' : u === 'fini' ? 'Terminé' : texteJours(d.livraison)) + '</div></div>' +
-      '<div class="prog"><span class="bar"><i style="width:' + (t ? Math.round(100 * f / t) : 0) + '%"></i></span>' + f + '/' + t + ' postes</div>' +
+      (dr.postes ? '<div class="prog"><span class="bar"><i style="width:' + (t ? Math.round(100 * f / t) : 0) + '%"></i></span>' + f + '/' + t + ' postes</div>' :
+        '<div class="etat grand ' + (archive ? 'fini' : e.c) + '">' + esc(archive ? 'Archivé' : e.t) + '</div>') +
       '<div class="actions">' + (num ? '<a class="btn sec" href="' + esc(C.ATELIER) + '?dossier=' + encodeURIComponent(num) + '" target="_blank" rel="noopener">Photos (appli Atelier) ↗</a>' : '') +
       (d.lien ? '<a class="btn sec" href="' + esc(d.lien) + '" target="_blank" rel="noopener">Dossier ↗</a>' : '') +
-      (archive ? '<button class="btn sec" id="restaurer">Ressortir des archives</button>' : termine(d) ? '<button class="btn" id="archiver">Archiver le dossier</button>' : '') + '</div></div>' +
-      '<div class="ray">Postes</div><div class="postes">' + d.postes.map(function (p, i) {
+      (!dr.archiver ? '' : archive ? '<button class="btn sec" id="restaurer">Ressortir des archives</button>' : termine(d) ? '<button class="btn" id="archiver">Archiver le dossier</button>' : '') + '</div></div>' +
+      (!dr.postes ? '' : '<div class="ray">Postes</div><div class="postes">' + d.postes.map(function (p, i) {
         return '<div class="poste' + (fait(p) ? ' fait' : '') + '"><div><b>' + esc(nomPoste(p.fiche)) + '</b><small>' + (fait(p) ? 'Fait ' + esc(quand(p.date)) : 'À faire') + '</small></div>' +
-          '<div class="pctl">' + (archive ? (p.operateur ? '<span class="tag">' + esc(p.operateur) + '</span>' : '') :
+          '<div class="pctl">' + (archive || !dr.valider ? (p.operateur ? '<span class="tag">' + esc(p.operateur) + '</span>' : '') :
           '<select data-i="' + i + '" aria-label="Opérateur"><option value="">— opérateur —</option>' + D.operateurs.map(function (o) {
             return '<option' + (o === p.operateur ? ' selected' : '') + '>' + esc(o) + '</option>';
           }).join('') + '</select><button class="btn ' + (fait(p) ? 'sec' : '') + '" data-v="' + i + '">' + (fait(p) ? 'Remettre à faire' : 'Valider ✓') + '</button>') + '</div></div>';
-      }).join('') + '</div>' +
-      '<div class="ray">Historique du dossier</div><section class="carte">' + historiqueHtml(h, false) + '</section>');
+      }).join('') + '</div>') +
+      (dr.historique ? '<div class="ray">Historique du dossier</div><section class="carte">' + historiqueHtml(h, false) + '</section>' : ''));
 
     var ici = function () { ecranDossier(cle); };
     tous('select[data-i]').forEach(function (s) {
@@ -323,6 +396,8 @@
     var h = location.hash.replace(/^#/, ''), m;
     window.scrollTo(0, 0);
     if ((m = h.match(/^\/dossier\/(.+)$/))) return ecranDossier(decodeURIComponent(m[1]));
+    var ong = h.replace(/^\//, '');
+    if (ONGLETS.some(function (o) { return o[0] === ong; }) && droits().onglets.indexOf(ong) < 0) { history.replaceState(null, '', '#/tableau'); return ecranTableau(); }
     if (h === '/dossiers' || etat.q && !h) { if (!h) history.replaceState(null, '', '#/dossiers'); return ecranDossiers(); }
     if (h === '/operateurs') return ecranOperateurs();
     if (h === '/archives') return ecranArchives();

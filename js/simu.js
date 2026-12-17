@@ -96,6 +96,9 @@
       var arch = d.archive.filter(function (y) { return y.cle === b.cle; })[0];
       function trace(quoi, par) { d.historique.push({ date: new Date().toISOString(), qui: b.qui, cle: b.cle, reference: (x || arch).reference, quoi: quoi, par: par || '' }); trier(d); }
 
+      // mêmes droits que l'appli (le vrai serveur devra faire pareil)
+      if (b.a === 'poste' && b.qui === 'Commerciaux') return err('les commerciaux ne valident pas les postes');
+      if ((b.a === 'archiver' || b.a === 'restaurer') && b.qui !== 'Bureau d\'étude') return err('seul le bureau d\'étude archive');
       if (b.a === 'poste') {
         if (!x) return err('dossier introuvable');
         var p = x.postes.filter(function (y) { return y.fiche === b.fiche; })[0];

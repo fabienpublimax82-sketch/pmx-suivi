@@ -296,3 +296,9 @@ button.ref { border-radius: var(--r-s); }
   .grille { font-size: 13px; } .grille th { font-size: 10.5px; padding: 8px 4px; } .grille td { padding: 6px 4px; }
   .pt { width: 38px; height: 34px; } .g-p { width: 44px; }
 }
+.kpis.big.trois { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 520px) { .kpis.big.trois { grid-template-columns: 1fr 1fr; } }
+.etat { align-self: flex-start; font-size: 12.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #eceff1; color: var(--mute); }
+.etat.ac { background: var(--acc-p); color: var(--acc-f); } .etat.fini { background: var(--ok-bg); color: var(--ok); }
+.etat.grand { font-size: 16px; padding: 8px 16px; }
+.pt:disabled { cursor: default; }
